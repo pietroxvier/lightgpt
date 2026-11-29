@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "ChatGPT Account Export for LightGPT",
+  "version": "1.1.0",
+  "description": "Exports ChatGPT Netscape cookies and /api/auth/session JSON into accounts.txt for LightGPT proxy (port 4035).",
+  "permissions": [
+    "cookies",
+    "downloads",
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://*.chatgpt.com/*",
+    "https://*.openai.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "lightgpt-exporter@parcialito.local"
+    }
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "LightGPT Account Exporter"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

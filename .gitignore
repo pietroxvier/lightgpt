@@ -1,0 +1,26 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# secrets & credentials - never commit
+.env
+accounts.txt
+accounts.txt.lock
+accounts.txt.tmp
+*.cookies
+cookies*.txt
+
+# runtime data
+*.log
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+chat_data/
+launcher-logs/
+vision_thread.json
+tmp*/

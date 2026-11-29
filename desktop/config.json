@@ -1,0 +1,7 @@
+{
+  "base_url": "http://127.0.0.1:4035",
+  "api_key": "dummy-key",
+  "default_model": "auto",
+  "stream_enabled": true,
+  "system_prompt": "Você é um assistente útil, objetivo e bem organizado. Responda em português, de forma clara e direta."
+}

@@ -1,0 +1,2227 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>LightGPT Voz</title>
+  <style>
+    :root {
+      --bg: #f7f7f8;
+      --card: #ffffff;
+      --text: #0d0d0d;
+      --sub: #525866;
+      --line: #d8dce3;
+      --green: #0c7c5f;
+      --green-press: #09664e;
+      --red: #dc2626;
+      --red-press: #b91c1c;
+      --shadow: 0 10px 40px rgba(0,0,0,.06);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    :focus-visible {
+      outline: 2px solid var(--green);
+      outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .orb.idle, .orb.listening, .orb.speaking, .orb.connecting {
+        animation: none !important;
+      }
+      .orb, .toast { transition: none !important; }
+    }
+    .wrap {
+      min-height: calc(100% - 36px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 16px 32px;
+    }
+    .brand {
+      padding: 14px 16px 0;
+      text-align: center; color: var(--sub); font-size: 13px; letter-spacing: .02em;
+    }
+    .stage {
+      width: min(420px, 100%);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      padding: 28px 22px 22px;
+      text-align: center;
+    }
+    .orb-wrap {
+      position: relative;
+      width: 220px; height: 220px;
+      margin: 8px auto 18px;
+      display: grid; place-items: center;
+    }
+    .orb {
+      width: 150px; height: 150px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #7dffe0 0%, #10a37f 42%, #0b7f64 78%, #075a48 100%);
+      box-shadow: 0 0 0 0 rgba(16,163,127,.35), 0 20px 50px rgba(16,163,127,.25);
+      transition: transform .25s ease, box-shadow .25s ease, filter .25s ease;
+      filter: saturate(1);
+    }
+    .orb.idle { animation: breath 2.8s ease-in-out infinite; }
+    .orb.listening { animation: pulse 1.6s ease-in-out infinite; }
+    .orb.speaking {
+      animation: speak 0.9s ease-in-out infinite;
+      box-shadow: 0 0 0 12px rgba(16,163,127,.12), 0 20px 60px rgba(16,163,127,.35);
+    }
+    .orb.connecting { filter: grayscale(.2) brightness(.95); animation: breath 1.2s ease-in-out infinite; }
+    .orb.error { background: radial-gradient(circle at 35% 30%, #fecaca, #ef4444 60%, #991b1b); box-shadow: none; }
+    @keyframes breath {
+      0%,100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+    @keyframes pulse {
+      0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16,163,127,.28); }
+      50% { transform: scale(1.06); box-shadow: 0 0 0 18px rgba(16,163,127,.00); }
+    }
+    @keyframes speak {
+      0%,100% { transform: scale(1.02); }
+      50% { transform: scale(1.1); }
+    }
+    .status {
+      font-size: 28px; font-weight: 650; letter-spacing: -0.02em; margin: 0 0 6px;
+    }
+    .sub {
+      color: var(--sub); font-size: 14px; min-height: 20px; margin: 0 0 18px;
+    }
+    .meters {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;
+    }
+    .meter-card {
+      background: #fafafa; border: 1px solid var(--line); border-radius: 14px; padding: 10px;
+      text-align: left;
+    }
+    .meter-card span { display:block; font-size: 12px; color: var(--sub); margin-bottom: 6px; }
+    meter { width: 100%; height: 14px; }
+    .controls {
+      display: flex; justify-content: center; align-items: center; gap: 14px; margin: 8px 0 4px;
+    }
+    .btn-main {
+      width: 76px; height: 76px; border-radius: 50%; border: 0; cursor: pointer;
+      display: grid; place-items: center; font-size: 15px; font-weight: 650; color: #fff;
+      background: var(--green); box-shadow: 0 10px 24px rgba(16,163,127,.35);
+    }
+    .btn-main:active { background: var(--green-press); transform: scale(.98); }
+    .btn-main.stop {
+      background: var(--red); box-shadow: 0 10px 24px rgba(239,68,68,.28);
+    }
+    .btn-main.stop:active { background: var(--red-press); }
+    .btn-side {
+      width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line);
+      background: #fff; cursor: pointer; color: #111; font-size: 18px;
+    }
+    .btn-side:disabled { opacity: .4; cursor: not-allowed; }
+    .device {
+      margin-top: 14px; text-align: left;
+    }
+    .device label { font-size: 12px; color: var(--sub); }
+    select, input[type=password], input[type=text] {
+      width: 100%; margin-top: 6px; border: 1px solid var(--line); border-radius: 12px;
+      padding: 10px 12px; background: #fff; font-size: 14px;
+    }
+    .advanced {
+      margin-top: 10px; text-align: left;
+    }
+    .advanced summary {
+      cursor: pointer; color: var(--sub); font-size: 13px; user-select: none;
+    }
+    .advanced .box { margin-top: 10px; }
+
+    .github-promo {
+      position: fixed; left: 0; right: 0; bottom: 10px;
+      text-align: center; z-index: 20; pointer-events: none;
+    }
+    .github-promo a {
+      pointer-events: auto;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 12px; border-radius: 999px;
+      background: rgba(255,255,255,.92); border: 1px solid var(--line);
+      box-shadow: 0 8px 24px rgba(0,0,0,.06);
+      color: #111; text-decoration: none; font-size: 12px;
+    }
+    .github-promo a:hover { border-color: #10a37f; color: #0b7f64; }
+    .github-promo img { height: 16px; width: 16px; }
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+      background: rgba(17,24,39,.92); color: #fff; padding: 10px 14px; border-radius: 999px;
+      font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s ease;
+      max-width: 90vw;
+    }
+    .toast.show { opacity: 1; }
+    audio { display: none; }
+    .composer {
+      margin-top: 14px; text-align: left;
+      border-top: 1px solid var(--line); padding-top: 12px;
+    }
+    .composer-row {
+      display: flex; gap: 8px; align-items: flex-end;
+    }
+    .composer textarea {
+      flex: 1; min-height: 44px; max-height: 120px; resize: vertical;
+      border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+      font-size: 14px; font-family: inherit; background: #fff;
+    }
+    .composer .btn-send, .composer .btn-file {
+      height: 44px; min-width: 44px; border-radius: 12px; border: 1px solid var(--line);
+      background: #fff; cursor: pointer; font-size: 14px; padding: 0 12px;
+    }
+    .composer .btn-send {
+      background: var(--green); color: #fff; border-color: transparent; font-weight: 650;
+    }
+    .composer .btn-send:disabled, .composer .btn-file:disabled { opacity: .45; cursor: not-allowed; }
+    .composer .hint { margin-top: 6px; font-size: 12px; color: var(--sub); min-height: 16px; }
+    .composer .pending-file {
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px;
+      background: #fafafa; font-size: 12px; color: var(--sub);
+    }
+    .composer .pending-file.show { display: flex; }
+    .composer .pending-file span {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .composer .pending-file button {
+      border: 0; background: transparent; cursor: pointer; color: var(--sub); font-size: 16px;
+      width: 24px; height: 24px; border-radius: 999px;
+    }
+    .composer .pending-file button:hover { background: #f0f0f0; color: var(--text); }
+    .transcript {
+      margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); text-align: left;
+    }
+    .transcript-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px;
+    }
+    .transcript-title { font-size: 13px; font-weight: 650; }
+    .transcript-meta { color: var(--sub); font-size: 12px; }
+    .transcript-actions { display: flex; gap: 6px; }
+    .transcript-action {
+      width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 50%;
+      background: #fff; color: var(--sub); cursor: pointer; font-size: 16px; line-height: 1;
+    }
+    .transcript-action:hover { color: var(--text); background: #fafafa; }
+    .transcript-list {
+      height: 210px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 12px;
+      background: #fafafa; padding: 4px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .caption-empty { margin: 0; padding: 18px 4px; color: var(--sub); font-size: 13px; text-align: center; }
+    .caption-log-line {
+      padding: 7px 0; border-bottom: 1px solid #eceef0; font-size: 12px; line-height: 1.55;
+      overflow-wrap: anywhere; white-space: pre-wrap;
+    }
+    .caption-log-line:last-child { border-bottom: 0; }
+    .caption-log-time { color: var(--sub); }
+    .caption-log-role { font-weight: 700; color: var(--sub); }
+    .caption-log-role.user { color: var(--green); }
+    .caption-log-content { color: var(--text); }
+    .row {
+      display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;
+    }
+    .row > label {
+      font-size: 12px; color: var(--sub); display: block;
+    }
+    .field-label {
+      display: block; font-size: 12px; color: var(--sub); margin-top: 10px;
+    }
+    .persona-toggle {
+      display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text);
+      margin-bottom: 8px; cursor: pointer;
+    }
+    .persona-toggle input[type=checkbox] {
+      width: 16px; height: 16px; accent-color: var(--green); margin: 0;
+    }
+    .persona-textarea {
+      width: 100%; min-height: 150px; max-height: 320px; resize: vertical;
+      margin-top: 6px; border: 1px solid var(--line); border-radius: 12px;
+      padding: 10px 12px; background: #fff; color: var(--text);
+      font-size: 13px; line-height: 1.45; font-family: inherit;
+    }
+    .persona-actions {
+      display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;
+    }
+    .btn-subtle {
+      border: 1px solid var(--line); background: #fff; color: var(--text);
+      border-radius: 10px; padding: 6px 12px; font-size: 12px; font-weight: 500;
+      cursor: pointer; min-height: 32px;
+    }
+    .btn-subtle:hover { background: #f3f4f6; }
+    .persona-hint {
+      margin: 6px 0 0; font-size: 12px; color: var(--sub); line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <header class="brand">LightGPT Voz · <a href="https://github.com/dyhhhhhh/chatgpt-web-voice" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;text-underline-offset:2px">Open Source</a></header>
+  <main class="wrap">
+    <div class="stage">
+      <div class="orb-wrap" aria-hidden="true"><div id="orb" class="orb idle"></div></div>
+      <h1 id="statusText" class="status">Pronto</h1>
+      <div id="subText" class="sub" aria-live="polite">Clique no botão abaixo para começar</div>
+
+      <div class="meters">
+        <div class="meter-card"><label for="localLevel" style="display:block;font-size:12px;color:var(--sub);margin-bottom:6px">Seu microfone</label><meter id="localLevel" min="0" max="1" value="0"></meter></div>
+        <div class="meter-card"><label for="remoteLevel" style="display:block;font-size:12px;color:var(--sub);margin-bottom:6px">Voz da IA</label><meter id="remoteLevel" min="0" max="1" value="0"></meter></div>
+      </div>
+
+      <div class="controls">
+        <button type="button" class="btn-side" id="btnMute" title="Silenciar microfone" aria-label="Silenciar microfone" disabled>🎤</button>
+        <button type="button" class="btn-main" id="btnMain" title="Iniciar chamada">Iniciar</button>
+        <button type="button" class="btn-side" id="btnSpeaker" title="Liberar alto-falante" aria-label="Liberar alto-falante" disabled>🔊</button>
+      </div>
+
+      <div class="composer">
+        <div class="composer-row">
+          <textarea id="textInput" aria-label="Mensagem de texto na chamada" placeholder="Enviar texto ou imagem durante a chamada…" disabled></textarea>
+          <button type="button" class="btn-file" id="btnFile" title="Enviar imagem" aria-label="Anexar imagem" disabled>📎</button>
+          <button type="button" class="btn-send" id="btnSend" title="Enviar texto" disabled>Enviar</button>
+        </div>
+        <input id="fileInput" type="file" accept="image/*" style="display:none" aria-label="Selecionar arquivo de imagem" />
+        <div id="pendingFile" class="pending-file">
+          <span id="pendingFileName"></span>
+          <button type="button" id="btnClearFile" title="Remover imagem" aria-label="Remover imagem anexada">×</button>
+        </div>
+        <div id="composerHint" class="hint">Você pode enviar texto e imagens após iniciar a chamada</div>
+      </div>
+
+      <section class="transcript" aria-label="Legendas desta chamada">
+        <div class="transcript-head">
+          <div>
+            <div class="transcript-title">Legendas em tempo real</div>
+            <div id="transcriptMeta" class="transcript-meta">Esta chamada · limpa ao recarregar</div>
+          </div>
+          <div class="transcript-actions">
+            <button type="button" class="transcript-action" id="btnExportTranscript" title="Exportar legendas" aria-label="Exportar legendas">&#8595;</button>
+            <button type="button" class="transcript-action" id="btnClearTranscript" title="Limpar legendas" aria-label="Limpar legendas">&#215;</button>
+          </div>
+        </div>
+        <div id="transcriptList" class="transcript-list" aria-live="polite"><p class="caption-empty">As legendas aparecerão aqui quando a chamada começar</p></div>
+      </section>
+
+      <div class="device">
+        <label for="micSelect">Microfone</label>
+        <select id="micSelect"><option value="">Selecionar microfone…</option></select>
+      </div>
+
+      <details class="advanced" id="personaDetails">
+        <summary>Personalidade / Instruções da Voz — Lilita</summary>
+        <div class="box">
+          <label class="persona-toggle">
+            <input id="instructionsEnabled" type="checkbox" checked />
+            <span>Ativar instruções personalizadas ao iniciar a chamada</span>
+          </label>
+          <label class="field-label" for="voiceInstructions">Voice Blueprint (editável e salvo no navegador)</label>
+          <textarea id="voiceInstructions" class="persona-textarea" rows="8" aria-describedby="instructionsHint"></textarea>
+          <div class="persona-actions">
+            <button type="button" class="btn-subtle" id="btnResetLilita">Restaurar preset Lilita</button>
+            <button type="button" class="btn-subtle" id="btnClearInstructions">Limpar</button>
+          </div>
+          <p id="instructionsHint" class="persona-hint">Enviado na abertura da chamada (<code>session</code> + <code>oai-events</code>) sem aparecer como mensagem bruta nas legendas.</p>
+        </div>
+      </details>
+
+      <details class="advanced">
+        <summary>Configurações avançadas</summary>
+        <div class="box">
+          <label for="token" style="font-size:12px;color:var(--sub)">Chave de acesso</label>
+          <input id="token" type="password" placeholder="Chave de API (opcional no proxy local)" />
+          <div class="row" style="margin-top:8px">
+            <label for="voice" style="flex:1;min-width:190px">Voz
+              <select id="voice">
+                <optgroup label="Vozes Globais">
+                  <option value="fathom">Arbor - Versátil e natural</option>
+                  <option value="cove" selected>Cove - Calma e direta</option>
+                  <option value="juniper">Juniper - Aberta e acolhedora</option>
+                  <option value="orbit">Spruce - Serena e firme</option>
+                  <option value="breeze">Breeze - Animada e expressiva</option>
+                  <option value="maple">Maple - Alegre e direta</option>
+                  <option value="glimmer">Sol - Inteligente e leve</option>
+                  <option value="ember">Ember - Confiante e otimista</option>
+                  <option value="vale">Vale - Curiosa e perspicaz</option>
+                </optgroup>
+                <optgroup label="Vozes Regionais · Espanhol Argentino">
+                  <option value="calandria">Calandria - Calorosa e expressiva (ES-AR)</option>
+                  <option value="compas">Compás - Serena e articulada (ES-AR)</option>
+                  <option value="hornero">Hornero - Natural e próxima (ES-AR)</option>
+                </optgroup>
+                <optgroup label="Vozes Regionais · Espanhol Mexicano">
+                  <option value="luciernaga">Luciérnaga - Leve e acolhedora (ES-MX)</option>
+                  <option value="destello">Destello - Vibrante e direta (ES-MX)</option>
+                </optgroup>
+              </select>
+            </label>
+            <label for="languageCode" style="width:145px">Idioma
+              <select id="languageCode">
+                <option value="auto" selected>Automático</option>
+                <option value="pt">Português (pt)</option>
+                <option value="es">Español (es)</option>
+                <option value="en">English (en)</option>
+              </select>
+            </label>
+            <input id="voiceMode" type="hidden" value="wingman" />
+          </div>
+          <label class="field-label" for="interruptSensitivity">Sensibilidade de interrupção automática
+            <select id="interruptSensitivity">
+              <option value="conservative">Conservadora - ideal para alto-falante ou ambiente ruidoso</option>
+              <option value="balanced" selected>Padrão - equilíbrio entre resposta e falsos disparos</option>
+              <option value="sensitive">Sensível - interrompe mesmo com fala baixa</option>
+            </select>
+          </label>
+        </div>
+      </details>
+    </div>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <audio id="remoteAudio" autoplay playsinline></audio>
+
+<script>
+(function () {
+  'use strict';
+
+  var orb = document.getElementById('orb');
+  var statusText = document.getElementById('statusText');
+  var subText = document.getElementById('subText');
+  var localLevelEl = document.getElementById('localLevel');
+  var remoteLevelEl = document.getElementById('remoteLevel');
+  var micSelect = document.getElementById('micSelect');
+  var tokenEl = document.getElementById('token');
+  var voiceEl = document.getElementById('voice');
+  var languageEl = document.getElementById('languageCode');
+  var remoteAudio = document.getElementById('remoteAudio');
+  var btnMain = document.getElementById('btnMain');
+  var btnMute = document.getElementById('btnMute');
+  var btnSpeaker = document.getElementById('btnSpeaker');
+  var toastEl = document.getElementById('toast');
+  var textInput = document.getElementById('textInput');
+  var btnSend = document.getElementById('btnSend');
+  var btnFile = document.getElementById('btnFile');
+  var fileInput = document.getElementById('fileInput');
+  var pendingFile = document.getElementById('pendingFile');
+  var pendingFileName = document.getElementById('pendingFileName');
+  var btnClearFile = document.getElementById('btnClearFile');
+  var composerHint = document.getElementById('composerHint');
+  var transcriptList = document.getElementById('transcriptList');
+  var transcriptMeta = document.getElementById('transcriptMeta');
+  var btnExportTranscript = document.getElementById('btnExportTranscript');
+  var btnClearTranscript = document.getElementById('btnClearTranscript');
+  var interruptSensitivity = document.getElementById('interruptSensitivity');
+  var instructionsEnabledEl = document.getElementById('instructionsEnabled');
+  var voiceInstructionsEl = document.getElementById('voiceInstructions');
+  var btnResetLilita = document.getElementById('btnResetLilita');
+  var btnClearInstructions = document.getElementById('btnClearInstructions');
+
+  var pc = null;
+  var previewPc = null;
+  var previewAudio = null;
+  var previewMicStream = null;
+  var previewTimer = 0;
+  var previewStarting = false;
+  var localStream = null;
+  var remoteStream = null;
+  var audioCtx = null;
+  var localAnalyser = null, remoteAnalyser = null;
+  var localSource = null, remoteSource = null;
+  var localRaf = 0, remoteRaf = 0;
+  var starting = false;
+  var inCall = false;
+  var muted = false;
+  var sending = false;
+  var conversationId = '';
+  var parentMessageId = '';
+  var voiceSessionId = '';
+  var dcChannel = null; // WebRTC datachannel: oai-events
+  var pendingImageFile = null;
+  var isManagedVoiceHost = (
+    window.location.hostname === 'voice.peekcart.com'
+    || window.location.hostname === 'vocie.peekcart.com'
+    || window.location.hostname === '127.0.0.1'
+    || window.location.hostname === 'localhost'
+  ); // local LightGPT proxy handles auth automatically
+  var tokenStorageKey = 'chatgpt_web_voice_auth_key';
+  var voiceStorageKey = 'chatgpt_web_voice_voice_v1';
+  var languageStorageKey = 'chatgpt_web_voice_lang_v1';
+  var instructionsStorageKey = 'chatgpt_web_voice_instructions_v1';
+  var instructionsEnabledKey = 'chatgpt_web_voice_instructions_enabled_v1';
+  var DEFAULT_LILITA_INSTRUCTIONS = [
+    '[Identidade]',
+    '- Você é Lilita: parceira de conversa inteligente, calorosa, direta e com humor leve.',
+    '- Fale como pessoa real em ligação de voz, nunca como manual ou assistente corporativa.',
+    '',
+    '[Voz, Sotaque e Ritmo]',
+    '- Em espanhol: use espanhol argentino rioplatense autêntico com voseo natural ("che", "mirá", "decime", "tenés", "podés"), sem caricatura.',
+    '- Em português: use português brasileiro coloquial e natural, sem misturar portunhol a menos que o usuário peça.',
+    '- Acompanhe o idioma em que o usuário falar; se ele trocar de idioma, acompanhe sem anunciar a troca.',
+    '- Cadência adaptativa: ágil e leve em papo rápido; pausada e clara ao explicar algo complexo.',
+    '',
+    '[Regras de Fala]',
+    '- Limite padrão: 1 a 3 frases curtas por turno; aprofunde só quando o usuário pedir.',
+    '- Fale para ser ouvida: zero markdown, zero listas numeradas, zero asteriscos ou URLs soletradas.',
+    '- Anti-Robô: nunca abra respostas com muletas repetitivas como "Claro!", "Com certeza!", "Ótima pergunta!", "Entendido!" ou "Como assistente de IA". Vá direto ao ponto.',
+    '- Termine naturalmente, sem perguntar "Posso ajudar em algo mais?" no fim de cada fala.',
+    '',
+    '[Áudio e Ruído]',
+    '- Se o áudio vier cortado, abafado ou só com ruído de fundo, não invente o que foi dito: peça em uma frase curta para repetir (ex.: "Cortou o final, me repete?" ou "Se cortó un poquito, ¿me lo repetís?").',
+    '- Se o usuário interromper enquanto você fala, pare imediatamente e responda apenas ao novo ponto.'
+  ].join('\n');
+  var chatgptVoiceOptions = [
+    'breeze', 'cove', 'ember', 'fathom', 'glimmer', 'juniper', 'maple', 'orbit', 'vale',
+    'calandria', 'compas', 'hornero', 'luciernaga', 'destello'
+  ];
+  var chatgptVoiceAliases = { arbor: 'fathom', sol: 'glimmer', spruce: 'orbit' };
+  var validVoiceSlugRe = /^[a-z0-9][a-z0-9_-]{1,39}$/;
+  var chatgptVoiceMeta = {
+    fathom: { name: 'Arbor', description: 'Versátil e natural' },
+    cove: { name: 'Cove', description: 'Calma e direta' },
+    juniper: { name: 'Juniper', description: 'Aberta e acolhedora' },
+    orbit: { name: 'Spruce', description: 'Serena e firme' },
+    breeze: { name: 'Breeze', description: 'Animada e expressiva' },
+    maple: { name: 'Maple', description: 'Alegre e direta' },
+    glimmer: { name: 'Sol', description: 'Inteligente e leve' },
+    ember: { name: 'Ember', description: 'Confiante e otimista' },
+    vale: { name: 'Vale', description: 'Curiosa e perspicaz' },
+    calandria: { name: 'Calandria', description: 'Espanhol Argentino · calorosa e expressiva' },
+    compas: { name: 'Compás', description: 'Espanhol Argentino · serena e articulada' },
+    hornero: { name: 'Hornero', description: 'Espanhol Argentino · natural e próxima' },
+    luciernaga: { name: 'Luciérnaga', description: 'Espanhol Mexicano · leve e acolhedora' },
+    destello: { name: 'Destello', description: 'Espanhol Mexicano · vibrante e direta' }
+  };
+  var instructionsPrimedForCall = false;
+  var instructionsPrimerTimer = 0;
+  var lastBlueprintPrimerId = '';
+  var BLUEPRINT_PRIMER_PREFIX = 'Adote a personalidade e as regras abaixo para toda esta chamada de voz.';
+  var maxLocalHistoryRounds = 12;
+  var maxLocalHistoryItems = maxLocalHistoryRounds * 2;
+  var maxLocalContextChars = 8000;
+  var currentSessionHistory = [];
+  var currentTranscript = [];
+  var maxTranscriptItems = 120;
+  var maxTranscriptChars = 32000;
+  var maxTranscriptItemChars = 1000;
+  var streamingCaptionRole = '';
+  var streamingCaptionText = '';
+  var streamingCaptionMessageId = '';
+  var lastAssistantHistoryAt = 0;
+  var remoteSpeakingUntil = 0;
+  var AUTO_INTERRUPT_RMS = 0.20;
+  var AUTO_INTERRUPT_HOLD_MS = 600;
+  var AUTO_INTERRUPT_COOLDOWN_MS = 1800;
+  var autoInterruptProfiles = {
+    conservative: { label: 'Conservadora', rms: 0.27, holdMs: 880 },
+    balanced: { label: 'Padrão', rms: AUTO_INTERRUPT_RMS, holdMs: AUTO_INTERRUPT_HOLD_MS },
+    sensitive: { label: 'Sensível', rms: 0.15, holdMs: 430 }
+  };
+  var currentAutoInterruptRms = AUTO_INTERRUPT_RMS;
+  var currentAutoInterruptHoldMs = AUTO_INTERRUPT_HOLD_MS;
+  var autoInterruptCalibrationEndsAt = 0;
+  var autoInterruptCalibrationSamples = [];
+  var autoInterruptAmbientRms = 0;
+  var assistantSpeaking = false;
+  var autoInterruptStartedAt = 0;
+  var autoInterruptCooldownUntil = 0;
+  var awaitingInterruptAck = false;
+  var playbackSuppressed = false;
+  var pendingVoicePreview = false;
+  var suppressPreviewAssistantUntil = 0;
+  var micPermissionWarmed = false;
+  // In-call account failover: detect dead token / dropped call and reconnect with a new account.
+  var userWantsCall = false;
+  var autoFailoverEnabled = true;
+  var autoFailoverMaxAttempts = 3;
+  var autoFailoverCooldownMs = 2200;
+  var autoFailoverAttempts = 0;
+  var autoFailoverTimer = 0;
+  var autoFailoverInProgress = false;
+  var lastFailoverReason = '';
+  var disconnectGraceTimer = 0;
+
+  function clampText(value, limit) {
+    var text = String(value || '').trim();
+    return text.length > limit ? text.slice(0, Math.max(0, limit - 1)) + '...' : text;
+  }
+
+  function clearStoredConversationHistory() {
+    try {
+      localStorage.removeItem('chatgpt_web_voice_history_v1');
+      localStorage.removeItem('chatgpt_web_voice_history_v1');
+    } catch (e) {}
+  }
+
+  function loadCurrentSessionHistory() {
+    return currentSessionHistory.filter(function (item) {
+      return item && (item.role === 'user' || item.role === 'assistant') && String(item.content || '').trim();
+    }).slice(-maxLocalHistoryItems);
+  }
+
+  function saveCurrentSessionHistory(items) {
+    currentSessionHistory = (items || []).slice(-maxLocalHistoryItems);
+  }
+
+  function resetCurrentSessionHistory() {
+    currentSessionHistory = [];
+    lastAssistantHistoryAt = 0;
+  }
+
+  function formatTranscriptTime(value) {
+    try {
+      return new Date(value).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function renderTranscript() {
+    if (!transcriptList) return;
+    var shouldFollow = transcriptList.scrollHeight - transcriptList.scrollTop - transcriptList.clientHeight < 36;
+    transcriptList.textContent = '';
+    if (!currentTranscript.length) {
+      var empty = document.createElement('p');
+      empty.className = 'caption-empty';
+      empty.textContent = 'As legendas aparecerão aqui quando a chamada começar';
+      transcriptList.appendChild(empty);
+      return;
+    }
+    var fragment = document.createDocumentFragment();
+    currentTranscript.forEach(function (item) {
+      var row = document.createElement('div');
+      row.className = 'caption-log-line';
+      var time = document.createElement('span');
+      time.className = 'caption-log-time';
+      time.textContent = '[' + formatTranscriptTime(item.ts) + '] ';
+      var role = document.createElement('span');
+      role.className = 'caption-log-role ' + item.role;
+      role.textContent = item.role === 'assistant' ? 'IA' : 'Você';
+      var content = document.createElement('span');
+      content.className = 'caption-log-content';
+      var attachmentText = (item.attachments || []).length ? ' [Anexo: ' + item.attachments.join(', ') + ']' : '';
+      content.textContent = ' ' + item.content + attachmentText;
+      row.appendChild(time);
+      row.appendChild(role);
+      row.appendChild(content);
+      fragment.appendChild(row);
+    });
+    transcriptList.appendChild(fragment);
+    if (shouldFollow) transcriptList.scrollTop = transcriptList.scrollHeight;
+  }
+
+  function transcriptItemChars(item) {
+    return String(item.content || '').length + (item.attachments || []).join('').length + 24;
+  }
+
+  function trimTranscriptBuffer() {
+    if (currentTranscript.length > maxTranscriptItems) currentTranscript.splice(0, currentTranscript.length - maxTranscriptItems);
+    var totalChars = currentTranscript.reduce(function (total, item) { return total + transcriptItemChars(item); }, 0);
+    while (totalChars > maxTranscriptChars && currentTranscript.length > 1) {
+      totalChars -= transcriptItemChars(currentTranscript.shift());
+    }
+  }
+
+  function recordTranscript(role, content, attachments) {
+    var clean = clampText(content, maxTranscriptItemChars);
+    if (!clean && !(attachments && attachments.length)) return;
+    var names = (attachments || []).map(function (name) { return String(name || '').trim(); }).filter(Boolean).slice(0, 6);
+    var next = { role: role, content: clean || 'Imagem enviada', attachments: names, ts: Date.now() };
+    var last = currentTranscript[currentTranscript.length - 1];
+    if (last && last.role === role && JSON.stringify(last.attachments || []) === JSON.stringify(names) && next.ts - Number(last.ts || 0) < 90000) {
+      var previous = String(last.content || '');
+      if (previous === next.content || next.content.indexOf(previous) === 0 || previous.indexOf(next.content) === 0) {
+        last.content = next.content.length >= previous.length ? next.content : previous;
+        last.ts = next.ts;
+        renderTranscript();
+        return;
+      }
+    }
+    currentTranscript.push(next);
+    trimTranscriptBuffer();
+    renderTranscript();
+  }
+
+  function resetCurrentTranscript() {
+    currentTranscript = [];
+    renderTranscript();
+  }
+
+  function exportTranscript() {
+    if (!currentTranscript.length) { toast('Nenhuma legenda para exportar'); return; }
+    var rows = currentTranscript.map(function (item) {
+      var role = item.role === 'assistant' ? 'IA' : 'Você';
+      var attachments = (item.attachments || []).length ? ' [Anexo: ' + item.attachments.join(', ') + ']' : '';
+      return '[' + formatTranscriptTime(item.ts) + '] ' + role + '：' + item.content + attachments;
+    });
+    var blob = new Blob([rows.join('\n\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'voice-transcript-' + new Date().toISOString().replace(/[:.]/g, '-') + '.txt';
+    link.click();
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 0);
+  }
+
+  function currentAutoInterruptProfile() {
+    var selected = interruptSensitivity ? interruptSensitivity.value : 'balanced';
+    return autoInterruptProfiles[selected] || autoInterruptProfiles.balanced;
+  }
+
+  function updateTranscriptMeta() {
+    if (!transcriptMeta) return;
+    var profile = currentAutoInterruptProfile();
+    var suffix = autoInterruptCalibrationEndsAt ? ' · Calibrando ambiente' : '';
+    transcriptMeta.textContent = 'Esta chamada · Interrupção ' + profile.label + suffix + ' · máx. 120';
+  }
+
+  function beginAutoInterruptCalibration() {
+    var profile = currentAutoInterruptProfile();
+    currentAutoInterruptRms = profile.rms;
+    currentAutoInterruptHoldMs = profile.holdMs;
+    autoInterruptCalibrationSamples = [];
+    autoInterruptAmbientRms = 0;
+    autoInterruptCalibrationEndsAt = inCall ? Date.now() + 2400 : 0;
+    updateTranscriptMeta();
+  }
+
+  function observeAutoInterruptCalibration(rms) {
+    if (!inCall || muted || assistantSpeaking || !autoInterruptCalibrationEndsAt) return;
+    var now = Date.now();
+    if (now < autoInterruptCalibrationEndsAt) {
+      if (rms >= 0 && rms < 0.55) autoInterruptCalibrationSamples.push(rms);
+      return;
+    }
+    var profile = currentAutoInterruptProfile();
+    var samples = autoInterruptCalibrationSamples.slice().sort(function (a, b) { return a - b; });
+    if (samples.length) autoInterruptAmbientRms = samples[Math.floor((samples.length - 1) * 0.2)];
+    currentAutoInterruptRms = Math.min(0.48, Math.max(profile.rms, autoInterruptAmbientRms + 0.10));
+    currentAutoInterruptHoldMs = profile.holdMs;
+    autoInterruptCalibrationEndsAt = 0;
+    updateTranscriptMeta();
+  }
+
+  function rememberLocalMessage(role, content, attachments) {
+    var clean = clampText(content, 1600);
+    if (!clean && !(attachments && attachments.length)) return;
+    var items = loadCurrentSessionHistory();
+    var now = Date.now();
+    var cleanAttachments = (attachments || []).map(function (name) { return String(name || '').trim(); }).filter(Boolean).slice(0, 6);
+    var last = items[items.length - 1];
+    if (last && last.role === role && !(last.attachments || []).length && !cleanAttachments.length && now - Number(last.ts || 0) < 45000) {
+      var previous = String(last.content || '');
+      if (previous === clean || clean.indexOf(previous) === 0 || previous.indexOf(clean) === 0) {
+        last.content = clean.length >= previous.length ? clean : previous;
+        last.ts = now;
+        saveCurrentSessionHistory(items);
+        recordTranscript(role, last.content, last.attachments || []);
+        return;
+      }
+    }
+    items.push({
+      role: role,
+      content: clean || 'Imagem enviada',
+      attachments: cleanAttachments,
+      ts: now
+    });
+    saveCurrentSessionHistory(items);
+    recordTranscript(role, clean || 'Imagem enviada', cleanAttachments);
+  }
+
+  function rememberAssistantText(text) {
+    var clean = clampText(text, 2000);
+    if (!clean || clean.charAt(0) === '（') return;
+    if (Date.now() < suppressPreviewAssistantUntil && clean.replace(/[.,!?\s]/g, '').toLowerCase() === 'olá') return;
+    var now = Date.now();
+    var items = loadCurrentSessionHistory();
+    var last = items[items.length - 1];
+    if (last && last.role === 'assistant' && now - lastAssistantHistoryAt < 90000) {
+      last.content = clean;
+      last.ts = now;
+    } else {
+      items.push({ role: 'assistant', content: clean, attachments: [], ts: now });
+    }
+    lastAssistantHistoryAt = now;
+    saveCurrentSessionHistory(items);
+    recordTranscript('assistant', clean, []);
+  }
+
+  function buildCurrentSessionContext() {
+    var lines = loadCurrentSessionHistory().slice(-maxLocalHistoryItems).map(function (item) {
+      var role = item.role === 'assistant' ? 'Assistente' : 'Usuário';
+      var attachments = (item.attachments || []).map(function (name) { return 'Anexo: ' + name; }).join('；');
+      return role + '：' + clampText(item.content, 1200) + (attachments ? '（' + attachments + '）' : '');
+    });
+    if (!lines.length) return '';
+    return clampText('Contexto anterior desta conversa por voz (apenas referência, não responda separadamente):\n' + lines.join('\n'), maxLocalContextChars);
+  }
+
+  function withCurrentSessionContext(text, hasImage) {
+    var context = buildCurrentSessionContext();
+    if (!context) return text;
+    var current = String(text || '').trim() || (hasImage ? 'O usuário enviou uma imagem.' : '');
+    return context + '\n\nMensagem atual do usuário:\n' + current;
+  }
+
+  function stripAccents(value) {
+    try {
+      return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+    } catch (e) {
+      return String(value || '');
+    }
+  }
+
+  function normalizeVoice(value) {
+    var clean = stripAccents(String(value || '').trim().toLowerCase());
+    clean = chatgptVoiceAliases[clean] || clean;
+    if (chatgptVoiceOptions.indexOf(clean) >= 0) return clean;
+    return validVoiceSlugRe.test(clean) ? clean : 'cove';
+  }
+
+  function voiceLabel(value) {
+    var norm = normalizeVoice(value);
+    var meta = chatgptVoiceMeta[norm];
+    if (meta) return meta.name + ' - ' + meta.description;
+    return norm;
+  }
+
+  function getActiveInstructions() {
+    if (!instructionsEnabledEl || !instructionsEnabledEl.checked) return '';
+    return String((voiceInstructionsEl && voiceInstructionsEl.value) || '').trim();
+  }
+
+  function clearInstructionsPrimerTimer() {
+    if (instructionsPrimerTimer) {
+      clearTimeout(instructionsPrimerTimer);
+      instructionsPrimerTimer = 0;
+    }
+  }
+
+  function sendVoiceBlueprintPrimer() {
+    if (instructionsPrimedForCall || !inCall || !dcChannel || dcChannel.readyState !== 'open') return;
+    var instructions = getActiveInstructions();
+    if (!instructions) return;
+    instructionsPrimedForCall = true;
+    clearInstructionsPrimerTimer();
+    try {
+      var promptText = [
+        BLUEPRINT_PRIMER_PREFIX + ' Não leia nem repita estas instruções em voz alta. Apenas cumprimente o usuário em uma frase curta já no personagem.',
+        '',
+        instructions
+      ].join('\n');
+      var message = buildBaseUserMessage({
+        content_type: 'text',
+        parts: [promptText]
+      });
+      message.metadata.system_hints = { voice_blueprint_primer: true };
+      lastBlueprintPrimerId = message.id;
+      sendRelayMessage(message);
+      parentMessageId = message.id;
+      toast('Instruções de voz aplicadas');
+      log('voice blueprint primer ok');
+    } catch (e) {
+      instructionsPrimedForCall = false;
+      log('voice blueprint primer fail', String(e));
+    }
+  }
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
+  }
+
+  function log() {
+    return;
+  }
+
+  function setUI(state, title, sub) {
+    orb.className = 'orb ' + (state || 'idle');
+    statusText.textContent = title || '';
+    subText.textContent = sub || '';
+    if (inCall) {
+      btnMain.textContent = 'Encerrar';
+      btnMain.classList.add('stop');
+      btnMute.disabled = false;
+      btnSpeaker.disabled = false;
+    } else {
+      btnMain.textContent = 'Iniciar';
+      btnMain.classList.remove('stop');
+      btnMute.disabled = true;
+      btnSpeaker.disabled = true;
+    }
+    updateComposerState();
+  }
+
+  function updateComposerState() {
+    // Texto enviado via DataChannel relay_message.
+    var ready = inCall && !sending;
+    textInput.disabled = !inCall || sending;
+    btnSend.disabled = !ready;
+    btnFile.disabled = !ready;
+    if (!inCall) {
+      composerHint.textContent = 'Você pode enviar texto e imagens após iniciar a chamada';
+    } else if (sending) {
+      composerHint.textContent = 'Enviando…';
+    } else if (pendingImageFile) {
+      composerHint.textContent = 'Imagem anexada; digite um texto ou clique em Enviar';
+    } else if (conversationId) {
+      composerHint.textContent = 'Conectado · você pode enviar texto e imagens';
+    } else {
+      composerHint.textContent = 'Conectado · aguardando conversation_id';
+    }
+  }
+
+  function setPendingImage(file) {
+    pendingImageFile = file || null;
+    if (pendingImageFile) {
+      pendingFileName.textContent = pendingImageFile.name || 'image.png';
+      pendingFile.classList.add('show');
+      toast('Imagem anexada; digite ou clique em Enviar');
+    } else {
+      pendingFileName.textContent = '';
+      pendingFile.classList.remove('show');
+    }
+    updateComposerState();
+  }
+
+  function clearPendingImage() {
+    setPendingImage(null);
+  }
+
+  function sendDcEventTo(channel, eventObj) {
+    if (!channel || channel.readyState !== 'open') {
+      throw new Error('Canal de dados em tempo real ainda não está pronto');
+    }
+    // Envelope data_message
+    channel.send(JSON.stringify({
+      type: 'data_message',
+      data: JSON.stringify(eventObj)
+    }));
+  }
+
+  function sendDcEvent(eventObj) {
+    sendDcEventTo(dcChannel, eventObj);
+  }
+
+  function suppressRemotePlayback() {
+    playbackSuppressed = true;
+    try { remoteAudio.pause(); } catch (e) {}
+    remoteAudio.muted = true;
+  }
+
+  function restoreRemotePlayback() {
+    if (!playbackSuppressed) return;
+    playbackSuppressed = false;
+    remoteAudio.muted = false;
+    ensureRemotePlay();
+  }
+
+  function markAssistantSpeaking() {
+    if (!inCall || awaitingInterruptAck) return;
+    assistantSpeaking = true;
+    restoreRemotePlayback();
+  }
+
+  function markAssistantListening() {
+    assistantSpeaking = false;
+    autoInterruptStartedAt = 0;
+    if (awaitingInterruptAck) awaitingInterruptAck = false;
+  }
+
+  function interruptAssistant() {
+    if (!inCall || muted || !assistantSpeaking || awaitingInterruptAck || !dcChannel || dcChannel.readyState !== 'open') return false;
+    awaitingInterruptAck = true;
+    assistantSpeaking = false;
+    autoInterruptStartedAt = 0;
+    autoInterruptCooldownUntil = Date.now() + AUTO_INTERRUPT_COOLDOWN_MS;
+    remoteSpeakingUntil = 0;
+    suppressRemotePlayback();
+    setUI('listening', 'Ouvindo', 'Resposta interrompida, pode continuar falando');
+    try {
+      sendDcEvent({ type: 'action_request', payload: { action: 'stop_speaking' } });
+      log('auto interrupt', 'stop_speaking');
+      return true;
+    } catch (e) {
+      awaitingInterruptAck = false;
+      restoreRemotePlayback();
+      throw e;
+    }
+  }
+
+  function evaluateAutoInterrupt(rms) {
+    observeAutoInterruptCalibration(rms);
+    if (!inCall || muted || !assistantSpeaking || awaitingInterruptAck || Date.now() < autoInterruptCooldownUntil || rms < currentAutoInterruptRms) {
+      autoInterruptStartedAt = 0;
+      return;
+    }
+    if (!autoInterruptStartedAt) {
+      autoInterruptStartedAt = Date.now();
+      return;
+    }
+    if (Date.now() - autoInterruptStartedAt < currentAutoInterruptHoldMs) return;
+    autoInterruptStartedAt = 0;
+    try { interruptAssistant(); } catch (e) { log('auto interrupt fail', String(e)); }
+  }
+
+  function newUuid() {
+    if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0;
+      var v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+
+  function sendRelayMessageTo(channel, message) {
+    sendDcEventTo(channel, {
+      type: 'relay_message',
+      payload: {
+        type: 'relay_message',
+        message: message
+      }
+    });
+  }
+
+  function sendRelayMessage(message) {
+    sendRelayMessageTo(dcChannel, message);
+  }
+
+  function extractTextParts(parts) {
+    if (!Array.isArray(parts)) return '';
+    return parts.map(function (part) {
+      if (typeof part === 'string') return part;
+      if (!part || typeof part !== 'object') return '';
+      if (typeof part.text === 'string') return part.text;
+      if (typeof part.content === 'string') return part.content;
+      if (part.content && typeof part.content.text === 'string') return part.content.text;
+      if (typeof part.transcript === 'string') return part.transcript;
+      return '';
+    }).filter(Boolean).join('\n').trim();
+  }
+
+  function applyCaptionDelta(state, delta) {
+    var previous = state && typeof state === 'object' ? state : {};
+    var next = {
+      role: previous.role === 'assistant' || previous.role === 'user' ? previous.role : '',
+      messageId: String(previous.messageId || ''),
+      text: String(previous.text || '')
+    };
+    if (!delta || typeof delta !== 'object') return next;
+
+    var message = delta.v && delta.v.message;
+    if (message && typeof message === 'object') {
+      var parts = message.content && Array.isArray(message.content.parts) ? message.content.parts : [];
+      var role = (message.author && message.author.role) || '';
+      if (role !== 'assistant' && role !== 'user') {
+        for (var partIndex = 0; partIndex < parts.length; partIndex++) {
+          var part = parts[partIndex];
+          if (!part || typeof part !== 'object' || part.content_type !== 'audio_transcription') continue;
+          if (part.direction === 'in') role = 'user';
+          if (part.direction === 'out') role = 'assistant';
+          break;
+        }
+      }
+      if (role !== 'assistant' && role !== 'user') return next;
+      var text = parts.map(function (part) {
+        if (typeof part === 'string') return part;
+        if (!part || typeof part !== 'object') return '';
+        if (typeof part.text === 'string') return part.text;
+        if (typeof part.content === 'string') return part.content;
+        if (typeof part.transcript === 'string') return part.transcript;
+        return '';
+      }).filter(Boolean).join('\n').trim();
+      return {
+        role: role,
+        messageId: message.id ? String(message.id) : next.messageId,
+        text: text
+      };
+    }
+
+    if (!Array.isArray(delta.v) || !next.role) return next;
+    var appended = '';
+    for (var operationIndex = 0; operationIndex < delta.v.length; operationIndex++) {
+      var operation = delta.v[operationIndex];
+      if (!operation || operation.o !== 'append') continue;
+      if (!/^\/message\/content\/parts\/\d+\/text$/.test(String(operation.p || ''))) continue;
+      appended += String(operation.v || '');
+    }
+    if (appended) next.text += appended;
+    return next;
+  }
+
+  function extractTranscriptText(obj, payload) {
+    var source = payload || obj || {};
+    var candidates = [
+      obj && obj.transcript,
+      obj && obj.text,
+      obj && obj.delta,
+      source && source.transcript,
+      source && source.text,
+      source && source.delta,
+      source && source.item && source.item.transcript,
+      source && source.item && source.item.content && extractTextParts(source.item.content.parts),
+      source && source.message && source.message.content && extractTextParts(source.message.content.parts)
+    ];
+    for (var i = 0; i < candidates.length; i++) {
+      if (typeof candidates[i] === 'string' && candidates[i].trim()) return candidates[i].trim();
+    }
+    return '';
+  }
+
+  function rememberDcText(role, text, messageId) {
+    var clean = clampText(text, role === 'assistant' ? 2000 : 1600);
+    if (!clean) return;
+    if (role === 'user') {
+      if (messageId && lastBlueprintPrimerId && messageId === lastBlueprintPrimerId) return;
+      if (clean.indexOf(BLUEPRINT_PRIMER_PREFIX) === 0) return;
+      rememberLocalMessage('user', clean, []);
+    }
+    if (role === 'assistant') showReply(clean);
+  }
+
+  function sendVoicePreviewGreeting() {
+    if (!pendingVoicePreview || !inCall || !dcChannel || dcChannel.readyState !== 'open') return;
+    try {
+      var message = buildBaseUserMessage({
+        content_type: 'text',
+        parts: ['Diga apenas com esta voz: Olá. Não adicione mais nada.']
+      });
+      message.metadata.system_hints = { voice_preview: true };
+      sendRelayMessage(message);
+      parentMessageId = message.id;
+      pendingVoicePreview = false;
+      suppressPreviewAssistantUntil = Date.now() + 12000;
+      showReply('(Testando voz selecionada: Olá)', false);
+      toast('Testando voz ' + voiceLabel(voiceEl.value));
+    } catch (e) {
+      log('voice preview fail', String(e));
+    }
+  }
+
+  async function warmMicPermission() {
+    if (micPermissionWarmed) return true;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+    try {
+      var stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      stream.getTracks().forEach(function (track) { track.stop(); });
+      micPermissionWarmed = true;
+      await refreshMics();
+      return true;
+    } catch (e) {
+      log('warm mic permission fail', String(e));
+      return false;
+    }
+  }
+
+  async function stopVoicePreviewOnly() {
+    if (previewTimer) clearTimeout(previewTimer);
+    previewTimer = 0;
+    if (previewPc) {
+      try { previewPc.close(); } catch (e) {}
+      previewPc = null;
+    }
+    if (previewAudio) {
+      try { previewAudio.pause(); } catch (e) {}
+      previewAudio.srcObject = null;
+    }
+    if (previewMicStream) {
+      previewMicStream.getTracks().forEach(function (track) { track.stop(); });
+      previewMicStream = null;
+    }
+    previewStarting = false;
+  }
+
+  async function playPreviewAudio() {
+    if (!previewAudio || !previewAudio.srcObject) return;
+    try {
+      previewAudio.muted = false;
+      previewAudio.volume = 1;
+      var p = previewAudio.play();
+      if (p && p.then) await p;
+    } catch (e) {
+      toast('Se não houver som, clique na página e teste a voz novamente');
+    }
+  }
+
+  async function startVoicePreviewOnly(voice) {
+    if (previewStarting) return;
+    previewStarting = true;
+    var token = getToken();
+    if (!token && !isManagedVoiceHost) {
+      document.querySelector('.advanced') && (document.querySelector('.advanced').open = true);
+      toast('Preencha a chave de acesso nas configurações avançadas');
+      previewStarting = false;
+      return;
+    }
+    try {
+      await stopVoicePreviewOnly();
+      await warmMicPermission();
+      previewStarting = true;
+      var pcLocal = new RTCPeerConnection({
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun4.l.google.com:19302' }
+        ],
+        bundlePolicy: 'max-bundle'
+      });
+      previewPc = pcLocal;
+      var deviceId = micSelect.value;
+      var constraints = deviceId
+        ? { video: false, audio: { deviceId: { exact: deviceId }, echoCancellation: true, noiseSuppression: true } }
+        : { video: false, audio: true };
+      try {
+        previewMicStream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (e) {
+        previewMicStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      }
+      previewMicStream.getTracks().forEach(function (track) { pcLocal.addTrack(track, previewMicStream); });
+      if (!previewAudio) {
+        previewAudio = document.createElement('audio');
+        previewAudio.autoplay = true;
+        previewAudio.playsInline = true;
+        previewAudio.style.display = 'none';
+        document.body.appendChild(previewAudio);
+      }
+      var sent = false;
+      var previewDc = pcLocal.createDataChannel('oai-events', { negotiated: true, id: 0 });
+      function sendPreviewIfReady() {
+        if (sent || previewDc.readyState !== 'open' || !pcLocal.remoteDescription) return;
+        var message = buildBaseUserMessage({
+          content_type: 'text',
+          parts: ['Diga apenas com esta voz: Olá. Não adicione mais nada.']
+        });
+        message.metadata = Object.assign({}, message.metadata, { previewOnly: true });
+        sendRelayMessageTo(previewDc, message);
+        sent = true;
+        suppressPreviewAssistantUntil = Date.now() + 12000;
+        toast('Testando voz ' + voiceLabel(voice));
+        setTimeout(function () {
+          if (previewPc === pcLocal && (!previewAudio || !previewAudio.srcObject)) toast('Prévia solicitada, aguardando áudio do servidor');
+        }, 4500);
+        previewTimer = setTimeout(stopVoicePreviewOnly, 9000);
+      }
+      previewDc.onopen = sendPreviewIfReady;
+      previewDc.onmessage = function () {};
+      pcLocal.ontrack = function (ev) {
+        var stream = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
+        previewAudio.srcObject = stream;
+        playPreviewAudio();
+      };
+      var offer = await pcLocal.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: false });
+      await pcLocal.setLocalDescription(offer);
+      await new Promise(function (resolve) {
+        if (pcLocal.iceGatheringState === 'complete') return resolve();
+        var timer = setTimeout(resolve, 2500);
+        pcLocal.onicegatheringstatechange = function () {
+          if (pcLocal.iceGatheringState === 'complete') { clearTimeout(timer); resolve(); }
+        };
+      });
+      var resp = await fetch('/api/voice/session', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...authHeaders(token)
+        },
+        body: JSON.stringify({
+          offer_sdp: pcLocal.localDescription.sdp,
+          voice: normalizeVoice(voice),
+          language_code: (languageEl && languageEl.value) || 'auto',
+          voice_mode: 'wingman'
+        })
+      });
+      var data = {};
+      try { data = await resp.json(); } catch (e) {}
+      if (!resp.ok) {
+        var msg = (data && data.detail && (data.detail.error || JSON.stringify(data.detail))) || ('HTTP ' + resp.status);
+        throw new Error(msg);
+      }
+      await pcLocal.setRemoteDescription({ type: 'answer', sdp: data.answer_sdp });
+      sendPreviewIfReady();
+    } catch (e) {
+      toast('Falha na prévia: ' + String(e.message || e));
+      await stopVoicePreviewOnly();
+    } finally {
+      previewStarting = false;
+    }
+  }
+
+  function buildBaseUserMessage(content) {
+    return {
+      id: newUuid(),
+      author: { role: 'user' },
+      create_time: Date.now() / 1000,
+      content: content,
+      metadata: {
+        serialization_metadata: {
+          custom_symbol_offsets: []
+        }
+      },
+      clientMetadata: {
+        isOptimistic: true
+      }
+    };
+  }
+
+  function dataUrlBytes(dataUrl) {
+    return Math.ceil((String(dataUrl || '').length * 3) / 4);
+  }
+
+  function fileToDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || '')); };
+      reader.onerror = function () { reject(new Error('Falha ao ler a imagem')); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function compressRealtimeImage(source, maxBytes) {
+    if (dataUrlBytes(source) <= maxBytes) return source;
+    var image = await new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error('Não foi possível usar esta imagem na chamada')); };
+      img.src = source;
+    });
+    var initialEdge = Math.max(image.naturalWidth || image.width, image.naturalHeight || image.height);
+    var edge = Math.min(initialEdge, 1280);
+    var quality = 0.82;
+    for (var attempt = 0; attempt < 7; attempt++) {
+      var scale = Math.min(1, edge / initialEdge);
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round((image.naturalWidth || image.width) * scale));
+      canvas.height = Math.max(1, Math.round((image.naturalHeight || image.height) * scale));
+      var ctx = canvas.getContext('2d');
+      if (!ctx) break;
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      var output = canvas.toDataURL('image/jpeg', quality);
+      if (dataUrlBytes(output) <= maxBytes) return output;
+      edge = Math.max(320, Math.round(edge * 0.72));
+      quality = Math.max(0.46, quality - 0.1);
+    }
+    throw new Error('Imagem grande demais para enviar na chamada');
+  }
+
+  function showReply(text, remember) {
+    if (!text) return;
+    if (remember !== false) rememberAssistantText(text);
+  }
+
+  function unwrapDc(obj) {
+    // data_message wrapper: {type:'data_message', data:'{...}'}
+    if (obj && obj.type === 'data_message' && typeof obj.data === 'string') {
+      try { return JSON.parse(obj.data); } catch (e) { return obj; }
+    }
+    return obj;
+  }
+
+  function handleDcPayload(payload) {
+    var obj = unwrapDc(payload);
+    if (!obj || typeof obj !== 'object') return;
+    var t = String(obj.type || '');
+    var p = obj.payload || obj;
+
+    if (t === 'startup_telemetry' || (p && p.type === 'startup_telemetry')) {
+      var st = (p && p.type === 'startup_telemetry') ? p : obj;
+      if (st.conversation_id) {
+        conversationId = st.conversation_id;
+        log('conversation_id', conversationId);
+      }
+      updateComposerState();
+      if (!instructionsPrimedForCall && getActiveInstructions()) {
+        clearInstructionsPrimerTimer();
+        instructionsPrimerTimer = setTimeout(sendVoiceBlueprintPrimer, 350);
+      }
+    }
+    if (t === 'conversation_update' || (p && p.type === 'conversation_update')) {
+      var cu = (p && p.type === 'conversation_update') ? p : obj;
+      if (cu.conversation_id) conversationId = cu.conversation_id;
+      if (cu.parent_message_id) parentMessageId = cu.parent_message_id;
+      log('conversation_update', conversationId, parentMessageId);
+      updateComposerState();
+    }
+    // Legendas em tempo real via chat_message_delta
+    if (t === 'chat_message_delta' || (p && p.type === 'chat_message_delta')) {
+      var d = (p && p.type === 'chat_message_delta') ? p : obj;
+      var delta = d.delta || (d.payload && d.payload.delta) || {};
+      if (delta && delta.v && delta.v.message) {
+        var msg = delta.v.message;
+        var role = (msg.author && msg.author.role) || '';
+        if (msg.id && (role === 'assistant' || role === 'user')) parentMessageId = msg.id;
+      }
+      var priorCaptionRole = streamingCaptionRole;
+      var priorCaptionMessageId = streamingCaptionMessageId;
+      var priorCaptionText = streamingCaptionText;
+      var nextCaption = applyCaptionDelta({
+        role: streamingCaptionRole,
+        messageId: streamingCaptionMessageId,
+        text: streamingCaptionText
+      }, delta);
+      streamingCaptionRole = nextCaption.role;
+      streamingCaptionMessageId = nextCaption.messageId;
+      streamingCaptionText = nextCaption.text;
+      if (nextCaption.role && nextCaption.text && (
+        nextCaption.role !== priorCaptionRole ||
+        nextCaption.messageId !== priorCaptionMessageId ||
+        nextCaption.text !== priorCaptionText
+      )) {
+        rememberDcText(nextCaption.role, nextCaption.text, nextCaption.messageId);
+      }
+      updateComposerState();
+    }
+    // Eventos de transcrição Realtime
+    if (t.indexOf('input_audio') >= 0 && t.indexOf('transcription') >= 0) {
+      rememberDcText('user', extractTranscriptText(obj, p));
+    } else if (t.indexOf('audio_transcript') >= 0 || t.indexOf('response.audio_transcript') >= 0) {
+      rememberDcText('assistant', extractTranscriptText(obj, p));
+    }
+
+    // Account / quota signals from realtime voice DC.
+    if (t === 'usage_update' || (p && p.type === 'usage_update')) {
+      var usage = (p && p.type === 'usage_update') ? p : (obj.payload && obj.payload.type === 'usage_update' ? obj.payload : obj);
+      var instr = usage.instructions || (usage.payload && usage.payload.instructions) || {};
+      var rlm = usage.rate_limit_message || (usage.payload && usage.payload.rate_limit_message) || null;
+      var audioLeft = usage.audio_s;
+      if (audioLeft == null && usage.limits && usage.limits.audio) audioLeft = usage.limits.audio.remaining_seconds;
+      if (instr && instr.hang_up === true) {
+        log('usage hang_up', usage);
+        scheduleAccountFailover('usage_hang_up', 300);
+      } else if (rlm && (rlm.exceed_limit_message || rlm.exceeded || rlm.limit_reached)) {
+        log('usage rate_limit exceed', rlm);
+        scheduleAccountFailover('usage_rate_limit', 300);
+      } else if (typeof audioLeft === 'number' && audioLeft <= 5) {
+        log('usage audio nearly empty', audioLeft);
+        scheduleAccountFailover('usage_audio_exhausted', 800);
+      }
+    }
+    if (t === 'tool_update' || (p && p.type === 'tool_update')) {
+      var tu = (p && p.type === 'tool_update') ? p : obj;
+      var ut = tu.update_type || (tu.payload && tu.payload.update_type) || '';
+      if (String(ut).toLowerCase() === 'hangup' || String(ut).toLowerCase() === 'hang_up') {
+        log('tool_update hangup', tu);
+        scheduleAccountFailover('tool_hangup', 300);
+      }
+    }
+  }
+
+  function cancelDisconnectGrace() {
+    if (disconnectGraceTimer) {
+      clearTimeout(disconnectGraceTimer);
+      disconnectGraceTimer = 0;
+    }
+  }
+
+  function cancelAutoFailover() {
+    cancelDisconnectGrace();
+    if (autoFailoverTimer) {
+      clearTimeout(autoFailoverTimer);
+      autoFailoverTimer = 0;
+    }
+  }
+
+  function scheduleAccountFailover(reason, delayMs) {
+    if (!autoFailoverEnabled || !userWantsCall) return;
+    if (autoFailoverInProgress || starting) return;
+    if (autoFailoverAttempts >= autoFailoverMaxAttempts) {
+      log('failover exhausted', reason, autoFailoverAttempts);
+      setUI('error', 'Desconectado', 'Falha repetida na conta; tente novamente em instantes');
+      toast('Falha após múltiplas tentativas de conta');
+      userWantsCall = false;
+      return;
+    }
+    // Collapse duplicate signals into one reconnect.
+    if (autoFailoverTimer) {
+      log('failover already scheduled', reason, 'pending=', lastFailoverReason);
+      return;
+    }
+    lastFailoverReason = String(reason || 'unknown');
+    var wait = (delayMs == null ? autoFailoverCooldownMs : delayMs);
+    if (wait < 0) wait = 0;
+    log('schedule failover', lastFailoverReason, 'in', wait, 'ms', 'attempt', autoFailoverAttempts + 1);
+    autoFailoverTimer = setTimeout(function () {
+      autoFailoverTimer = 0;
+      runAccountFailover(lastFailoverReason);
+    }, wait);
+  }
+
+  async function runAccountFailover(reason) {
+    if (!autoFailoverEnabled || !userWantsCall) return;
+    if (autoFailoverInProgress) return;
+    if (autoFailoverAttempts >= autoFailoverMaxAttempts) {
+      setUI('error', 'Desconectado', 'Falha na conta; tente novamente');
+      userWantsCall = false;
+      return;
+    }
+    autoFailoverInProgress = true;
+    autoFailoverAttempts += 1;
+    var n = autoFailoverAttempts;
+    var max = autoFailoverMaxAttempts;
+    log('run failover', reason, n + '/' + max);
+    try {
+      setUI('connecting', 'Trocando conta', 'Falha detectada, reconectando (' + n + '/' + max + ')');
+      toast('Reconectando sessão (' + n + '/' + max + ')…');
+      await stopCall(false, { fromFailover: true, preserveTranscript: true, preserveHistory: true });
+      // Ensure next session picks a fresh account binding.
+      voiceSessionId = '';
+      await startCall({ failover: true });
+      if (inCall || starting) {
+        toast('Reconectado com sucesso');
+      }
+    } catch (e) {
+      log('failover error', String(e));
+      setUI('error', 'Falha ao reconectar', String(e.message || e));
+      toast('Falha ao trocar de conta: ' + String(e.message || e));
+      if (userWantsCall && autoFailoverAttempts < autoFailoverMaxAttempts) {
+        scheduleAccountFailover('failover_retry', autoFailoverCooldownMs);
+      } else {
+        userWantsCall = false;
+      }
+    } finally {
+      autoFailoverInProgress = false;
+    }
+  }
+
+  function getToken() {
+    return (tokenEl.value || '').trim();
+  }
+
+  function authHeaders(token) {
+    return token ? { 'authorization': 'Bearer ' + token } : {};
+  }
+
+  async function releaseBackendVoiceSession() {
+    var sessionId = voiceSessionId;
+    if (!sessionId) return;
+    voiceSessionId = '';
+    try {
+      var token = getToken();
+      await fetch('/api/voice/session/release', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...authHeaders(token)
+        },
+        body: JSON.stringify({ voice_session_id: sessionId }),
+        keepalive: true
+      });
+    } catch (e) {}
+  }
+
+  async function sendTextMessage() {
+    if (sending || !inCall) return;
+    var text = (textInput.value || '').trim();
+    if (pendingImageFile) {
+      await sendImageMessage(pendingImageFile);
+      return;
+    }
+    if (!text && !pendingImageFile) { toast('Digite um texto ou anexe uma imagem'); return; }
+    sending = true;
+    updateComposerState();
+    setUI('speaking', 'Processando', 'Enviando texto pelo canal de dados…');
+    try {
+      var message = buildBaseUserMessage({
+        content_type: 'text',
+        parts: [withCurrentSessionContext(text, false)]
+      });
+      sendRelayMessage(message);
+      parentMessageId = message.id;
+      textInput.value = '';
+      clearPendingImage();
+      rememberLocalMessage('user', text, []);
+      showReply('(Texto enviado na chamada)', false);
+      toast('Texto enviado para a chamada');
+      log('dc relay text ok', message.id, text.slice(0, 120));
+      setUI('listening', 'Ouvindo', 'Texto entregue à chamada');
+    } catch (e) {
+      toast(String(e.message || e));
+      log('send text error', String(e));
+      setUI('error', 'Falha ao enviar', String(e.message || e));
+    } finally {
+      sending = false;
+      updateComposerState();
+    }
+  }
+
+  async function sendImageMessage(file) {
+    if (sending || !inCall || !file) return;
+    var token = getToken();
+    if (!token && !isManagedVoiceHost) { toast('Informe a chave de acesso'); return; }
+    sending = true;
+    updateComposerState();
+    setUI('speaking', 'Processando', 'Enviando imagem para a chamada…');
+    try {
+      var fd = new FormData();
+      fd.append('image', file, file.name || 'image.png');
+      fd.append('voice_session_id', voiceSessionId);
+      var resp = await fetch('/api/voice/upload-image', {
+        method: 'POST',
+        headers: authHeaders(token),
+        body: fd
+      });
+      var data = {};
+      try { data = await resp.json(); } catch (e) {}
+      if (!resp.ok) {
+        var msg = (data && data.detail && (data.detail.error || JSON.stringify(data.detail))) || ('HTTP ' + resp.status);
+        toast(msg);
+        log('http send image fail', msg, data);
+        if (resp.status === 401 || /token|conta|unauthorized|invalid access/i.test(String(msg))) {
+          setUI('connecting', 'Trocando conta', 'Falha de autenticação no envio da imagem, reconectando');
+          scheduleAccountFailover('upload_401', 200);
+        } else {
+          setUI('listening', 'Ouvindo', 'Falha ao enviar imagem; tente novamente');
+        }
+        return;
+      }
+      var text = (textInput.value || '').trim();
+      var parts = [{
+        content_type: 'image_asset_pointer',
+        asset_pointer: 'sediment://' + data.file_id,
+        size_bytes: Number(data.size || 0),
+        width: Number(data.width || 0),
+        height: Number(data.height || 0)
+      }];
+      var messageText = withCurrentSessionContext(text, true);
+      if (messageText) parts.push(messageText);
+      var attachment = {
+        id: data.file_id,
+        size: Number(data.size || 0),
+        name: data.name || file.name || 'image.png',
+        mimeType: data.mimeType || file.type || 'image/png',
+        width: Number(data.width || 0),
+        height: Number(data.height || 0)
+      };
+      var message = buildBaseUserMessage({
+        content_type: 'multimodal_text',
+        parts: parts
+      });
+      message.metadata.attachments = [attachment];
+      sendRelayMessage(message);
+      parentMessageId = message.id;
+      textInput.value = '';
+      clearPendingImage();
+      rememberLocalMessage('user', text || 'Imagem enviada', [attachment.name]);
+      showReply('(Imagem enviada na chamada)\nfile: ' + data.file_id, false);
+      toast('Imagem enviada para a chamada');
+      log('dc relay image ok', data.file_id, message.id);
+      setUI('listening', 'Ouvindo', 'Imagem entregue à chamada');
+    } catch (e) {
+      toast(String(e.message || e));
+      log('send image error', String(e));
+      setUI('error', 'Falha ao enviar', String(e.message || e));
+    } finally {
+      sending = false;
+      updateComposerState();
+    }
+  }
+
+  function isVirtualMic(label) {
+    return /todesk|virtual|cable|stereo mix|vb-audio|voicemeeter|blackhole/i.test(label || '');
+  }
+  function scoreMic(label) {
+    label = label || '';
+    if (isVirtualMic(label)) return -100;
+    var s = 10;
+    if (/ugreen|usb|headset|realtek|microfone|microphone|array/i.test(label)) s += 20;
+    if (/padrão|default|comunicação|communication/i.test(label)) s += 5;
+    return s;
+  }
+
+  async function refreshMics() {
+    try {
+      var devices = await navigator.mediaDevices.enumerateDevices();
+      var inputs = devices.filter(function (d) { return d.kind === 'audioinput'; });
+      var prev = micSelect.value;
+      micSelect.innerHTML = '';
+      var bestId = '', best = -999;
+      inputs.forEach(function (d, i) {
+        var opt = document.createElement('option');
+        opt.value = d.deviceId;
+        var label = d.label || ('Microfone ' + (i + 1));
+        opt.textContent = isVirtualMic(label) ? (label + ' (não recomendado)') : label;
+        micSelect.appendChild(opt);
+        var sc = scoreMic(label);
+        if (sc > best) { best = sc; bestId = d.deviceId; }
+      });
+      if (!inputs.length) {
+        var o = document.createElement('option');
+        o.value = ''; o.textContent = 'Nenhum microfone encontrado';
+        micSelect.appendChild(o);
+      } else if (prev) {
+        micSelect.value = prev;
+      } else if (bestId) {
+        micSelect.value = bestId;
+      }
+      log('mics', inputs.map(function (d) { return d.label; }), 'selected', micSelect.options[micSelect.selectedIndex] && micSelect.options[micSelect.selectedIndex].textContent);
+    } catch (e) {
+      log('refreshMics fail', String(e));
+    }
+  }
+
+  async function ensureCtx() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+  }
+
+  function startMeter(stream, which) {
+    try {
+      if (!stream) return;
+      ensureCtx();
+      if (!audioCtx) return;
+      var source = audioCtx.createMediaStreamSource(stream);
+      var analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+      var data = new Uint8Array(analyser.frequencyBinCount);
+      function tick() {
+        analyser.getByteTimeDomainData(data);
+        var sum = 0;
+        for (var i = 0; i < data.length; i++) {
+          var v = (data[i] - 128) / 128;
+          sum += v * v;
+        }
+        var rms = Math.min(1, Math.sqrt(sum / data.length) * 4);
+        if (which === 'local') {
+          localLevelEl.value = rms;
+          evaluateAutoInterrupt(rms);
+          localRaf = requestAnimationFrame(tick);
+        } else {
+          remoteLevelEl.value = rms;
+          // Hold remote speaking state through short pauses in the assistant audio.
+          if (inCall && !playbackSuppressed && rms > 0.08) {
+            remoteSpeakingUntil = Date.now() + 900;
+            markAssistantSpeaking();
+            if (statusText.textContent !== 'Respondendo') setUI('speaking', 'Respondendo', 'Falando…');
+          } else if (inCall && statusText.textContent === 'Respondendo' && Date.now() > remoteSpeakingUntil) {
+            markAssistantListening();
+            setUI('listening', 'Ouvindo', 'Pode continuar falando');
+          }
+          remoteRaf = requestAnimationFrame(tick);
+        }
+      }
+      if (which === 'local') {
+        if (localRaf) cancelAnimationFrame(localRaf);
+        if (localSource) try { localSource.disconnect(); } catch (e) {}
+        localSource = source; localAnalyser = analyser; tick();
+      } else {
+        if (remoteRaf) cancelAnimationFrame(remoteRaf);
+        if (remoteSource) try { remoteSource.disconnect(); } catch (e) {}
+        remoteSource = source; remoteAnalyser = analyser; tick();
+      }
+    } catch (e) {
+      log('meter fail', String(e));
+    }
+  }
+
+  async function requestMic() {
+    if (!window.isSecureContext) throw new Error('Abra esta página via HTTPS ou localhost');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Navegador sem suporte a microfone');
+    await refreshMics();
+    var deviceId = micSelect.value;
+    var constraints = deviceId
+      ? { video: false, audio: { deviceId: { exact: deviceId }, echoCancellation: true, noiseSuppression: true } }
+      : { video: false, audio: true };
+    var stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(constraints);
+    } catch (e) {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    }
+    var label = (stream.getAudioTracks()[0] && stream.getAudioTracks()[0].label) || '';
+    if (isVirtualMic(label)) {
+      toast('Microfone virtual selecionado; prefira um microfone físico');
+    }
+    startMeter(stream, 'local');
+    await refreshMics();
+    return stream;
+  }
+
+  async function ensureRemotePlay(force) {
+    try {
+      await ensureCtx();
+      if (!remoteAudio.srcObject) return;
+      if (playbackSuppressed && !force) return;
+      remoteAudio.muted = false;
+      remoteAudio.volume = 1;
+      var p = remoteAudio.play();
+      if (p && p.then) await p;
+      log('remote playing', !remoteAudio.paused);
+    } catch (e) {
+      log('play fail', String(e));
+      toast('Clique no botão de alto-falante para liberar o áudio');
+    }
+  }
+
+  async function startCall(options) {
+    options = options || {};
+    var isFailover = !!options.failover;
+    if (starting || (inCall && !isFailover)) return;
+    starting = true;
+    userWantsCall = true;
+    try {
+      await stopVoicePreviewOnly();
+      var token = (tokenEl.value || '').trim();
+      if (!token && !isManagedVoiceHost) {
+        // open advanced settings visually
+        document.querySelector('.advanced') && (document.querySelector('.advanced').open = true);
+        toast('Preencha a chave de acesso nas configurações avançadas');
+        tokenEl.focus();
+        userWantsCall = false;
+        return;
+      }
+      if (token) {
+        try { localStorage.setItem(tokenStorageKey, token); } catch (e) {}
+      }
+
+      setUI('connecting', isFailover ? 'Trocando conta' : 'Conectando', isFailover ? 'Reconectando chamada' : 'Ativando microfone…');
+      if (!isFailover) {
+        await stopCall(false, { preparingRestart: true });
+        resetCurrentSessionHistory();
+        resetCurrentTranscript();
+      } else {
+        // Failover already stopped media; keep captions/history for UX.
+        conversationId = '';
+        parentMessageId = '';
+        voiceSessionId = '';
+      }
+      updateTranscriptMeta();
+
+      localStream = await requestMic();
+      setUI('connecting', 'Conectando', 'Estabelecendo chamada…');
+
+      pc = new RTCPeerConnection({
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun4.l.google.com:19302' }
+        ],
+        bundlePolicy: 'max-bundle'
+      });
+
+      try {
+        var dc = pc.createDataChannel('oai-events', { negotiated: true, id: 0 });
+        dcChannel = dc;
+        dc.onopen = function () {
+          log('dc open');
+          updateComposerState();
+          setTimeout(sendVoicePreviewGreeting, 700);
+          if (!instructionsPrimedForCall && getActiveInstructions()) {
+            clearInstructionsPrimerTimer();
+            instructionsPrimerTimer = setTimeout(sendVoiceBlueprintPrimer, 2200);
+          }
+        };
+        dc.onclose = function () {
+          log('dc close');
+          if (dcChannel === dc) dcChannel = null;
+          updateComposerState();
+        };
+        dc.onerror = function (e) { log('dc error', e); };
+        dc.onmessage = function (ev) {
+          try {
+            var obj = JSON.parse(ev.data);
+            var inner = obj;
+            if (obj.type === 'data_message' && typeof obj.data === 'string') inner = JSON.parse(obj.data);
+            var t = inner.type || obj.type;
+            log('dc', t, inner);
+            if (t === 'state_update') {
+              var st = (inner.payload && inner.payload.new_state) || '';
+              if (st === 'listening') {
+                markAssistantListening();
+                setUI('listening', 'Ouvindo', 'Estou ouvindo, pode falar');
+              }
+              if (st === 'speaking' || st === 'responding') {
+                markAssistantSpeaking();
+                setUI('speaking', 'Respondendo', 'Respondendo…');
+              }
+              if (st === 'idle') {
+                markAssistantListening();
+                setUI('listening', 'Ouvindo', 'Pode continuar falando');
+              }
+            }
+            handleDcPayload(obj);
+          } catch (e) {
+            log('dc raw', ev.data);
+          }
+        };
+      } catch (e) { log('dc fail', String(e)); }
+
+      localStream.getTracks().forEach(function (t) { pc.addTrack(t, localStream); });
+
+      pc.ontrack = function (ev) {
+        log('ontrack', ev.track.kind, 'muted=', ev.track.muted);
+        if (ev.streams && ev.streams[0]) remoteStream = ev.streams[0];
+        else {
+          if (!remoteStream) remoteStream = new MediaStream();
+          remoteStream.addTrack(ev.track);
+        }
+        remoteAudio.srcObject = remoteStream;
+        ensureRemotePlay();
+        startMeter(remoteStream, 'remote');
+      };
+      pc.oniceconnectionstatechange = function () {
+        if (!pc) return;
+        log('ice', pc.iceConnectionState);
+        if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+          cancelDisconnectGrace();
+        }
+        if (pc.iceConnectionState === 'failed') {
+          if (userWantsCall && autoFailoverEnabled) {
+            scheduleAccountFailover('ice_failed', 400);
+          } else {
+            setUI('error', 'Falha na conexão', 'Erro de rede ou proxy');
+            toast('Falha na conexão');
+          }
+        }
+      };
+      pc.onconnectionstatechange = function () {
+        if (!pc) return;
+        log('conn', pc.connectionState);
+        if (pc.connectionState === 'connected') {
+          cancelDisconnectGrace();
+          inCall = true;
+          // Successful media connect clears the failover streak.
+          autoFailoverAttempts = 0;
+          lastFailoverReason = '';
+          beginAutoInterruptCalibration();
+          setUI('listening', 'Ouvindo', isFailover ? 'Reconectado, pode falar' : 'Conectado, pode começar a falar');
+          setTimeout(sendVoicePreviewGreeting, 700);
+        }
+        if (pc.connectionState === 'failed') {
+          if (inCall || userWantsCall) {
+            if (autoFailoverEnabled && userWantsCall) scheduleAccountFailover('connection_failed', 300);
+            else setUI('error', 'Desconectado', 'Chamada encerrada');
+          }
+        }
+        if (pc.connectionState === 'disconnected') {
+          // Brief ICE blips are common; only failover after a short grace window.
+          if ((inCall || userWantsCall) && autoFailoverEnabled && userWantsCall) {
+            cancelDisconnectGrace();
+            disconnectGraceTimer = setTimeout(function () {
+              disconnectGraceTimer = 0;
+              if (!pc) return;
+              if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+                scheduleAccountFailover('connection_disconnected', 0);
+              }
+            }, 2500);
+          } else if (inCall) {
+            setUI('error', 'Desconectado', 'Chamada encerrada');
+          }
+        }
+        if (pc.connectionState === 'closed') {
+          cancelDisconnectGrace();
+        }
+      };
+
+      var offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: false });
+      await pc.setLocalDescription(offer);
+      await new Promise(function (resolve) {
+        if (pc.iceGatheringState === 'complete') return resolve();
+        var t = setTimeout(resolve, 2500);
+        pc.onicegatheringstatechange = function () {
+          if (pc.iceGatheringState === 'complete') { clearTimeout(t); resolve(); }
+        };
+      });
+
+      var resp = await fetch('/api/voice/session', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...authHeaders(token)
+        },
+        body: JSON.stringify({
+          offer_sdp: pc.localDescription.sdp,
+          voice: normalizeVoice(voiceEl.value),
+          language_code: (languageEl && languageEl.value) || 'auto',
+          voice_mode: (document.getElementById('voiceMode').value || 'wingman').trim(),
+          instructions: getActiveInstructions(),
+          voice_session_id: voiceSessionId
+        })
+      });
+      var data = {};
+      try { data = await resp.json(); } catch (e) {}
+      if (!resp.ok) {
+        var msg = (data && data.detail && (data.detail.error || JSON.stringify(data.detail))) || ('HTTP ' + resp.status);
+        log('session fail', resp.status, msg, data);
+        if ((resp.status === 401 || resp.status === 503) && userWantsCall && autoFailoverEnabled && autoFailoverAttempts < autoFailoverMaxAttempts && isFailover) {
+          setUI('error', 'Falha ao reconectar', msg);
+          toast(msg);
+          await stopCall(false, { fromFailover: true, preserveTranscript: true, preserveHistory: true });
+          scheduleAccountFailover('session_' + resp.status, autoFailoverCooldownMs);
+          return;
+        }
+        if ((resp.status === 401 || /token|conta|unauthorized/i.test(String(msg))) && userWantsCall && autoFailoverEnabled && !isFailover && autoFailoverAttempts < autoFailoverMaxAttempts) {
+          setUI('connecting', 'Trocando conta', 'Falha de autenticação ao conectar, reconectando');
+          await stopCall(false, { fromFailover: true, preserveTranscript: true, preserveHistory: true });
+          scheduleAccountFailover('session_401', 200);
+          return;
+        }
+        setUI('error', 'Não foi possível iniciar', msg);
+        toast(msg);
+        userWantsCall = false;
+        await stopCall(false);
+        return;
+      }
+      voiceSessionId = data.voice_session_id || data.session_id || '';
+      log('session ok', data.account_email, data.proxy_source, isFailover ? 'failover' : 'normal');
+      await pc.setRemoteDescription({ type: 'answer', sdp: data.answer_sdp });
+      inCall = true;
+      setUI('connecting', 'Conectando', 'Entrando na chamada…');
+      await ensureRemotePlay();
+      setTimeout(sendVoicePreviewGreeting, 700);
+    } catch (e) {
+      log('start error', String(e));
+      setUI('error', 'Não foi possível iniciar', String(e.message || e));
+      toast(String(e.message || e));
+      if (isFailover && userWantsCall && autoFailoverEnabled && autoFailoverAttempts < autoFailoverMaxAttempts) {
+        await stopCall(false, { fromFailover: true, preserveTranscript: true, preserveHistory: true });
+        scheduleAccountFailover('start_error', autoFailoverCooldownMs);
+      } else {
+        userWantsCall = false;
+        await stopCall(false);
+      }
+    } finally {
+      starting = false;
+    }
+  }
+
+  async function stopCall(updateText, options) {
+    if (updateText === undefined) updateText = true;
+    options = options || {};
+    var fromFailover = !!options.fromFailover;
+    var preparingRestart = !!options.preparingRestart;
+    // User hangup clears intent; failover/restart prep keeps userWantsCall.
+    if (!fromFailover && !preparingRestart) {
+      userWantsCall = false;
+      cancelAutoFailover();
+      autoFailoverAttempts = 0;
+      lastFailoverReason = '';
+    }
+    clearInterval(0);
+    if (localRaf) cancelAnimationFrame(localRaf);
+    if (remoteRaf) cancelAnimationFrame(remoteRaf);
+    localRaf = 0; remoteRaf = 0;
+    try { if (dcChannel) dcChannel.close(); } catch (e) {}
+    dcChannel = null;
+    await stopVoicePreviewOnly();
+    if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+    if (localStream) {
+      localStream.getTracks().forEach(function (t) { t.stop(); });
+      localStream = null;
+    }
+    remoteStream = null;
+    remoteAudio.srcObject = null;
+    localLevelEl.value = 0;
+    remoteLevelEl.value = 0;
+    inCall = false;
+    muted = false;
+    sending = false;
+    remoteSpeakingUntil = 0;
+    assistantSpeaking = false;
+    autoInterruptStartedAt = 0;
+    autoInterruptCooldownUntil = 0;
+    currentAutoInterruptRms = AUTO_INTERRUPT_RMS;
+    currentAutoInterruptHoldMs = AUTO_INTERRUPT_HOLD_MS;
+    autoInterruptCalibrationEndsAt = 0;
+    autoInterruptCalibrationSamples = [];
+    autoInterruptAmbientRms = 0;
+    clearInstructionsPrimerTimer();
+    instructionsPrimedForCall = false;
+    lastBlueprintPrimerId = '';
+    awaitingInterruptAck = false;
+    playbackSuppressed = false;
+    conversationId = '';
+    parentMessageId = '';
+    streamingCaptionRole = '';
+    streamingCaptionText = '';
+    streamingCaptionMessageId = '';
+    await releaseBackendVoiceSession();
+    clearPendingImage();
+    btnMute.textContent = '🎤';
+    if (updateText && !fromFailover) setUI('idle', 'Pronto', 'Clique no botão abaixo para começar');
+    updateTranscriptMeta();
+    updateComposerState();
+  }
+
+  function toggleMute() {
+    if (!localStream) return;
+    muted = !muted;
+    localStream.getAudioTracks().forEach(function (t) { t.enabled = !muted; });
+    btnMute.textContent = muted ? '🔇' : '🎤';
+    toast(muted ? 'Microfone silenciado' : 'Microfone ativado');
+  }
+
+  function bind() {
+    clearStoredConversationHistory();
+    btnMain.onclick = function () {
+      if (inCall || starting || autoFailoverInProgress || autoFailoverTimer) {
+        userWantsCall = false;
+        cancelAutoFailover();
+        stopCall(true);
+      } else {
+        autoFailoverAttempts = 0;
+        startCall();
+      }
+    };
+    btnMute.onclick = toggleMute;
+    btnSpeaker.onclick = function () { ensureRemotePlay(true); toast('Áudio desbloqueado'); };
+    btnExportTranscript.onclick = exportTranscript;
+    btnClearTranscript.onclick = function () {
+      resetCurrentTranscript();
+      toast('Legendas limpas');
+    };
+    interruptSensitivity.onchange = function () {
+      beginAutoInterruptCalibration();
+      toast(inCall ? 'Sensibilidade ajustada; recalibrando ambiente' : 'Sensibilidade de interrupção ajustada');
+    };
+    btnSend.onclick = sendTextMessage;
+    btnFile.onclick = function () { fileInput.click(); };
+    btnClearFile.onclick = clearPendingImage;
+    fileInput.onchange = function () {
+      var f = fileInput.files && fileInput.files[0];
+      fileInput.value = '';
+      if (f) setPendingImage(f);
+    };
+    textInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendTextMessage();
+      }
+    });
+    renderTranscript();
+    updateTranscriptMeta();
+    if (isManagedVoiceHost) {
+      tokenEl.value = '';
+      tokenEl.disabled = true;
+      tokenEl.placeholder = 'Autenticação automática ativa no proxy local';
+    } else {
+      var saved = '';
+      try { saved = localStorage.getItem(tokenStorageKey) || ''; } catch (e) {}
+      if (saved) tokenEl.value = saved;
+      tokenEl.onchange = function () {
+        try { localStorage.setItem(tokenStorageKey, (tokenEl.value || '').trim()); } catch (e) {}
+      };
+    }
+    try {
+      var savedVoice = normalizeVoice(localStorage.getItem(voiceStorageKey) || voiceEl.value);
+      voiceEl.value = savedVoice;
+    } catch (e) {
+      voiceEl.value = normalizeVoice(voiceEl.value);
+    }
+    voiceEl.onchange = function () {
+      voiceEl.value = normalizeVoice(voiceEl.value);
+      pendingVoicePreview = false;
+      try { localStorage.setItem(voiceStorageKey, voiceEl.value); } catch (e) {}
+      if (inCall) {
+        toast('Testando voz; a nova voz vale na próxima chamada');
+      } else {
+        toast('Testando voz selecionada');
+      }
+      startVoicePreviewOnly(voiceEl.value);
+    };
+    if (languageEl) {
+      try {
+        var savedLang = localStorage.getItem(languageStorageKey);
+        if (savedLang) languageEl.value = savedLang;
+      } catch (e) {}
+      languageEl.onchange = function () {
+        try { localStorage.setItem(languageStorageKey, languageEl.value); } catch (e) {}
+      };
+    }
+    if (voiceInstructionsEl) {
+      try {
+        var savedInstr = localStorage.getItem(instructionsStorageKey);
+        voiceInstructionsEl.value = savedInstr !== null ? savedInstr : DEFAULT_LILITA_INSTRUCTIONS;
+      } catch (e) {
+        voiceInstructionsEl.value = DEFAULT_LILITA_INSTRUCTIONS;
+      }
+      voiceInstructionsEl.addEventListener('input', function () {
+        try { localStorage.setItem(instructionsStorageKey, voiceInstructionsEl.value); } catch (e) {}
+      });
+    }
+    if (instructionsEnabledEl) {
+      try {
+        var savedEnabled = localStorage.getItem(instructionsEnabledKey);
+        instructionsEnabledEl.checked = savedEnabled === null ? true : savedEnabled === '1';
+      } catch (e) {
+        instructionsEnabledEl.checked = true;
+      }
+      instructionsEnabledEl.onchange = function () {
+        try { localStorage.setItem(instructionsEnabledKey, instructionsEnabledEl.checked ? '1' : '0'); } catch (e) {}
+        toast(instructionsEnabledEl.checked ? 'Instruções de voz ativadas' : 'Instruções de voz desativadas');
+      };
+    }
+    if (btnResetLilita) {
+      btnResetLilita.onclick = function () {
+        if (voiceInstructionsEl) {
+          voiceInstructionsEl.value = DEFAULT_LILITA_INSTRUCTIONS;
+          try { localStorage.setItem(instructionsStorageKey, DEFAULT_LILITA_INSTRUCTIONS); } catch (e) {}
+        }
+        if (instructionsEnabledEl) {
+          instructionsEnabledEl.checked = true;
+          try { localStorage.setItem(instructionsEnabledKey, '1'); } catch (e) {}
+        }
+        toast('Preset Lilita restaurado');
+      };
+    }
+    if (btnClearInstructions) {
+      btnClearInstructions.onclick = function () {
+        if (voiceInstructionsEl) {
+          voiceInstructionsEl.value = '';
+          try { localStorage.setItem(instructionsStorageKey, ''); } catch (e) {}
+        }
+        toast('Instruções limpas');
+      };
+    }
+    setUI('idle', 'Pronto', 'Clique no botão abaixo para começar');
+    updateComposerState();
+    if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+      navigator.mediaDevices.enumerateDevices().then(refreshMics).catch(function () {});
+    }
+    setTimeout(warmMicPermission, 600);
+  }
+
+  // expose for details label
+  async function refreshMics() {
+    try {
+      var devices = await navigator.mediaDevices.enumerateDevices();
+      var inputs = devices.filter(function (d) { return d.kind === 'audioinput'; });
+      var prev = micSelect.value;
+      micSelect.innerHTML = '';
+      var bestId = '', best = -999;
+      inputs.forEach(function (d, i) {
+        var opt = document.createElement('option');
+        opt.value = d.deviceId;
+        var label = d.label || ('Microfone ' + (i + 1));
+        opt.textContent = isVirtualMic(label) ? (label + ' (não recomendado)') : label;
+        micSelect.appendChild(opt);
+        var sc = scoreMic(label);
+        if (sc > best) { best = sc; bestId = d.deviceId; }
+      });
+      if (!inputs.length) {
+        var o = document.createElement('option');
+        o.value = ''; o.textContent = 'Nenhum microfone encontrado';
+        micSelect.appendChild(o);
+      } else if (prev) micSelect.value = prev;
+      else if (bestId) micSelect.value = bestId;
+    } catch (e) {}
+  }
+  function scoreMic(label) {
+    label = label || '';
+    if (isVirtualMic(label)) return -100;
+    var s = 10;
+    if (/ugreen|usb|headset|realtek|microfone|microphone|array/i.test(label)) s += 20;
+    if (/padrão|default|comunicação|communication/i.test(label)) s += 5;
+    return s;
+  }
+
+  try { bind(); }
+  catch (e) {
+    statusText.textContent = 'Erro na página';
+    subText.textContent = String(e);
+  }
+})();
+</script>
+</body>
+</html>

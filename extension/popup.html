@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>LightGPT Account Exporter</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      width: 320px;
+      margin: 0;
+      padding: 14px;
+      background: #12131a;
+      color: #f1f3f9;
+    }
+    h1 {
+      font-size: 15px;
+      margin: 0 0 8px;
+      color: #a78bfa;
+    }
+    .status {
+      font-size: 12px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #1e2030;
+      margin-bottom: 10px;
+      word-break: break-word;
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 9px 12px;
+      margin-bottom: 8px;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #7c3aed;
+      color: #fff;
+    }
+    .btn.secondary {
+      background: #2b2f44;
+      color: #d8dce8;
+    }
+    .btn.danger {
+      background: #7f1d1d;
+      color: #fecaca;
+    }
+    .btn:hover { opacity: 0.92; }
+  </style>
+</head>
+<body>
+  <h1>LightGPT Account Exporter</h1>
+  <div id="status" class="status">Pronto para capturar a conta ativa do ChatGPT.</div>
+  <button id="addAccountBtn" class="btn">Capturar / Atualizar Conta Atual</button>
+  <button id="downloadBtn" class="btn secondary">Baixar accounts.txt</button>
+  <button id="copyBtn" class="btn secondary">Copiar accounts.txt</button>
+  <button id="clearBtn" class="btn danger">Limpar Lista Salva</button>
+  <script src="popup.js"></script>
+</body>
+</html>
